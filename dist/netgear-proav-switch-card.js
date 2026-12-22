@@ -101,6 +101,11 @@ const NETGEAR_PROAV_LAYOUTS = {
 };
 
 class NetgearProAvSwitchCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
   static getConfigElement() {
     return document.createElement("netgear-proav-switch-card-editor");
   }
@@ -164,7 +169,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
     return {
       columns: "full",
       min_columns: 6,
-      rows: 8,
+      rows: "auto",
       min_rows: 5,
     };
   }
@@ -221,7 +226,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
     }
     const title = activeSwitch.name || this.switchName(allPorts);
 
-    this.innerHTML = `
+    this.shadowRoot.innerHTML = `
       <ha-card style="--ng-card-width:${this.escapeAttr(this.config.width || "100%")}">
         <style>
           ${this.styles()}
@@ -466,10 +471,10 @@ class NetgearProAvSwitchCard extends HTMLElement {
         return false;
       }
       const text = this.cleanName(this.entityText(entityId));
-      if (suffix && text.includes(this.cleanName(suffix))) {
-        return true;
+      if (suffix) {
+        return text.includes(this.cleanName(suffix));
       }
-      return includes.every((part) => text.includes(this.cleanName(part)));
+      return includes.length > 0 && includes.every((part) => text.includes(this.cleanName(part)));
     });
   }
 
@@ -505,7 +510,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
           return "";
         }
         const unit = state.attributes.unit_of_measurement || "RPM";
-        return `${this.shortFanName(entityId)} - ${state.state} ${String(unit).toUpperCase()}`;
+        return `${this.shortFanName(entityId)} - ${this.formatNumber(state.state)} ${String(unit).toUpperCase()}`;
       })
       .filter(Boolean);
     if (!fans.length) {
@@ -520,7 +525,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
     }
     const state = this._hass.states[entityId];
     const unit = state.attributes.unit_of_measurement || "";
-    return this.staticStatusChip(label, `${state.state}${unit ? ` ${unit}` : ""}`, icon, entityId);
+    return this.staticStatusChip(label, `${this.formatNumber(state.state)}${unit ? ` ${unit}` : ""}`, icon, entityId);
   }
 
   staticStatusChip(label, value, icon, entityId = "") {
@@ -547,7 +552,15 @@ class NetgearProAvSwitchCard extends HTMLElement {
     if (!entityId || !this._hass.states[entityId]) {
       return "";
     }
-    return this._hass.states[entityId].state;
+    return this.formatNumber(this._hass.states[entityId].state);
+  }
+
+  formatNumber(value) {
+    if (value === null || value === undefined || String(value).trim() === "") return value;
+    const number = Number(value);
+    return Number.isFinite(number)
+      ? new Intl.NumberFormat(this._hass?.locale?.language || "en", { maximumFractionDigits: 2 }).format(number)
+      : value;
   }
 
   shortFanName(entityId) {
@@ -980,7 +993,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
   }
 
   bindEvents() {
-    const card = this.querySelector(".card");
+    const card = this.shadowRoot.querySelector(".card");
     if (!card) {
       return;
     }
@@ -1089,7 +1102,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
       return "Not PoE";
     }
     const power = Number.parseFloat(port.poePower);
-    const powerText = Number.isFinite(power) ? `${power} W` : "0 W";
+    const powerText = Number.isFinite(power) ? `${this.formatNumber(power)} W` : "Unknown";
     return `${port.poeDelivering ? "Delivering" : "Idle"} ${powerText}`;
   }
 
@@ -1293,6 +1306,14 @@ class NetgearProAvSwitchCard extends HTMLElement {
 
   styles() {
     return `
+      :host {
+        display: block;
+        min-width: 0;
+        height: auto;
+      }
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
       ha-card {
         background: rgba(18, 16, 30, 0.58);
         border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1520,7 +1541,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
       }
       .port {
         align-items: center;
-        aspect-ratio: 1 / 0.78;
+        width: 100%;
         background: rgba(255, 255, 255, 0.08);
         border: 1px solid rgba(255, 255, 255, 0.16);
         border-radius: 6px;
@@ -1531,7 +1552,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
         font: inherit;
         gap: 5px;
         justify-content: center;
-        min-height: 0;
+        min-height: 54px;
         min-width: 0;
         overflow: visible;
         padding: 4px;
@@ -1543,6 +1564,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
         box-shadow: 0 0 0 1px rgba(255, 193, 7, 0.34);
       }
       .port-label {
+        flex-shrink: 0;
         font-size: clamp(9px, calc(var(--port-size) * 0.24), 12px);
         font-weight: 800;
         line-height: 1;
@@ -1554,6 +1576,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
         z-index: 1;
       }
       .port-type {
+        flex-shrink: 0;
         color: rgba(255, 255, 255, 0.56);
         font-size: clamp(7px, calc(var(--port-size) * 0.17), 9px);
         font-weight: 800;
@@ -1567,6 +1590,7 @@ class NetgearProAvSwitchCard extends HTMLElement {
         z-index: 1;
       }
       .led {
+        flex-shrink: 0;
         border-radius: 999px;
         height: 8px;
         position: relative;
